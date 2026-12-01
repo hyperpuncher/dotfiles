@@ -109,7 +109,6 @@ local servers = {
 	rust_analyzer = {},
 	sqls = {},
 	svelte = {},
-	tailwindcss = {},
 	templ = {},
 	tinymist = {},
 	tsc = {},
@@ -119,7 +118,6 @@ local servers = {
 local formatters = {
 	"gofumpt",
 	"kulala-fmt",
-	"oxfmt",
 	"prettierd",
 	"rustywind",
 	"shfmt",
@@ -244,6 +242,23 @@ require("lazy").setup({
 						lsp_format = "fallback",
 					},
 					formatters = {
+						bun_fmt = {
+							command = "bun",
+							args = function(_, ctx)
+								local args =
+									{ "fmt", "--no-script", "--cwd", "$DIRNAME", "--stdin-filepath", "$FILENAME" }
+								if not vim.fs.root(ctx.dirname, "bunfig.toml") then
+									local bunfig = (vim.env.XDG_CONFIG_HOME or vim.fn.expand("~/.config"))
+										.. "/.bunfig.toml"
+									if vim.fn.filereadable(bunfig) == 1 then
+										-- before fmt, --config selects a bunfig, not a formatter config.
+										table.insert(args, 1, "--config=" .. bunfig)
+									end
+								end
+								return args
+							end,
+							stdin = true,
+						},
 						caddy = {
 							command = "caddy",
 							args = { "fmt", "-" },
@@ -252,11 +267,6 @@ require("lazy").setup({
 						dsfmt = {
 							command = "dsfmt",
 							stdin = true,
-						},
-						oxfmt = {
-							append_args = {
-								"--config=" .. vim.fn.expand("~/.config/oxfmt/oxfmtrc.jsonc"),
-							},
 						},
 						prettierd = {
 							append_args = {
@@ -271,29 +281,29 @@ require("lazy").setup({
 						c = { "clang-format" },
 						caddy = { "caddy" },
 						cpp = { "clang-format" },
-						css = { "oxfmt" },
+						css = { "bun_fmt" },
 						go = { "gofumpt" },
-						html = { "oxfmt" },
+						html = { "bun_fmt" },
 						http = { "kulala-fmt" },
 						ino = { "clang-format" },
-						javascript = { "oxfmt" },
-						javascriptreact = { "oxfmt" },
-						json = { "oxfmt" },
-						jsonc = { "oxfmt" },
+						javascript = { "bun_fmt" },
+						javascriptreact = { "bun_fmt" },
+						json = { "bun_fmt" },
+						jsonc = { "bun_fmt" },
 						lua = { "stylua" },
-						markdown = { "oxfmt" },
+						markdown = { "bun_fmt" },
 						python = { "ruff_format", "ruff_organize_imports" },
 						sql = { "pg_format" },
-						svelte = { "prettierd" },
+						svelte = { "bun_fmt" },
 						swift = { "swiftformat" },
 						templ = { "templ", "rustywind" },
-						toml = { "oxfmt" },
-						typescript = { "oxfmt" },
-						typescriptreact = { "dsfmt", "oxfmt" },
+						toml = { "bun_fmt" },
+						typescript = { "bun_fmt" },
+						typescriptreact = { "dsfmt", "bun_fmt" },
 						typst = { "typstyle" },
-						vue = { "oxfmt" },
+						vue = { "bun_fmt" },
 						xml = { "xmlformatter" },
-						yaml = { "oxfmt" },
+						yaml = { "bun_fmt" },
 					},
 				},
 			},
