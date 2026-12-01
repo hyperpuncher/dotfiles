@@ -1,5 +1,5 @@
-local terminal = "foot"
-local file_manager = "nemo"
+local terminal = "xdg-terminal-exec"
+local file_manager = "stuff"
 local browser = "helium-browser"
 local players = "spotify,spotifast,spoti"
 
@@ -127,8 +127,8 @@ end
 -- workspaces
 
 local special_workspaces = {
-	["special:notes"] = "[pseudo; size 950 800] foot -D ~/Documents/notes nvim",
-	["special:calculator"] = "[pseudo; size 700 800] foot numr",
+	["special:notes"] = "[pseudo; size 950 800] " .. terminal .. " --dir=\"$HOME/Documents/notes\" -- nvim",
+	["special:calculator"] = "[pseudo; size 700 800] " .. terminal .. " -- numr",
 }
 
 hl.on("workspace.created", function(ws)
