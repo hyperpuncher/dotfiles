@@ -70,18 +70,13 @@ local window_rules = {
 	},
 	{
 		name = "spotify",
-		match = { class = "spotify" },
+		match = { class = "spoti" },
 		workspace = "4",
 	},
 	{
 		name = "steam",
 		match = { class = "steam" },
 		workspace = "5 silent",
-	},
-	{
-		name = "file-operation-progress",
-		match = { title = "^File Operation Progress$" },
-		float = true,
 	},
 	{
 		name = "dev-linux-amd64",
@@ -99,14 +94,9 @@ local window_rules = {
 		tile = true,
 	},
 	{
-		name = "foot",
-		match = { class = "foot" },
+		name = "monstar",
+		match = { class = "dev[.]rockorager[.]monstar" },
 		size = { 1249, 1426 },
-	},
-	{
-		name = "croc-gui",
-		match = { class = "croc-gui" },
-		float = true,
 	},
 	{
 		name = "gnome-file-roller",
@@ -183,7 +173,7 @@ hl.device({
 
 hl.config({
 	general = {
-		gaps_in = 0,
+		gaps_in = -1,
 		gaps_out = 0,
 		border_size = 3,
 		col = {
