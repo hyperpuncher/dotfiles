@@ -73,7 +73,7 @@ ShellRoot {
 	Wallpaper {
 		source: `file://${Quickshell.env("HOME")}/Pictures/wallpapers/keith-up.png`
 		barWidth: 38
-		cornerRadius: 9
+		cornerRadius: Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") !== "" ? 9 : 0
 	}
 
 	Bar {}
