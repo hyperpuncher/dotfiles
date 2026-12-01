@@ -1,8 +1,8 @@
 #!/usr/bin/env dash
 
 DIR=${HOME}/Pictures/screenshots
-EDIT=false # set by -e
-ZONE="f"   # default type
+EDIT=false
+ZONE="f" # default type
 
 usage() {
 	cat <<EOF
@@ -10,7 +10,7 @@ Usage: $(basename "$0") [-f|-w|-s] [-e]
   -f  full screen (default)
   -w  active window
   -s  select region
-  -e  send capture to satty instead of clipboard
+  -e  capture and edit with Quickshell
 EOF
 	exit 1
 }
@@ -30,6 +30,15 @@ while getopts ":fwshe" opt; do
 	esac
 done
 shift $((OPTIND - 1))
+
+if [ "$EDIT" = true ]; then
+	case "$ZONE" in
+	f) MODE="fullscreen" ;;
+	w) MODE="window" ;;
+	s) MODE="region" ;;
+	esac
+	exec qs ipc call shell editScreenshot "$MODE"
+fi
 
 # ------------- helpers -------------
 cleanup() {
@@ -58,17 +67,18 @@ mkdir -p "$DIR"
 IMG="$DIR/$(date +%Y-%m-%d_%Hh%Mm%Ss).png"
 
 case "$ZONE" in
-f) grim "$IMG" ;;
+f) grim "$IMG" || exit 1 ;;
 w)
 	grim -g "$(hyprctl -j activewindow 2>/dev/null |
 		jq -r '"\(.at[0] + 1),\(.at[1] + 1) \(.size[0] - 1)x\(.size[1] - 1)"')" - |
-		round_corners
+		round_corners || exit 1
 	;;
-s) grim -g "$(slurp -d -w 1 -F "Iosevka Nerd Font")" "$IMG" ;;
+s)
+	GEOMETRY=$(slurp -d -w 0 -b "#0000004d" -F "Iosevka Nerd Font") || exit 0
+	[ -n "$GEOMETRY" ] || exit 0
+	grim -g "$GEOMETRY" "$IMG" || exit 1
+	;;
 esac
 
-if [ "$EDIT" = true ]; then
-	satty -f "$IMG"
-else
-	wl-copy <"$IMG" && notify-send -u low -i "/usr/share/icons/Papirus-Dark/128x128/mimetypes/x-content-image-picturecd.svg" "Screenshot" "Saved"
-fi
+printf 'file://%s\r\n' "$IMG" | wl-copy --type text/uri-list &&
+	notify-send -a screenshot -u low -i "$IMG" "Screenshot" "Saved"
