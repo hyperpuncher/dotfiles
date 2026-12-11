@@ -1,11 +1,11 @@
 import QtQuick
-import Quickshell.Wayland
 import "screenshot/Geometry.js" as Geometry
 
 Item {
 	id: overlay
 
 	required property var screenData
+	required property string basePath
 	property var selection: null
 	property string phase: "selecting"
 	property var annotations: []
@@ -14,13 +14,15 @@ Item {
 	property int selectedIndex: -1
 	property point moveOffset: Qt.point(0, 0)
 	property bool textEditing: false
+	property real cornerRadius: 0
 
 	readonly property real screenX: screenData.x
 	readonly property real screenY: screenData.y
-	readonly property real pixelScaleX: frozen.hasContent && width > 0
-		? frozen.sourceSize.width / width : screenData.devicePixelRatio
-	readonly property real pixelScaleY: frozen.hasContent && height > 0
-		? frozen.sourceSize.height / height : screenData.devicePixelRatio
+	readonly property bool hasContent: frozen.status === Image.Ready
+	readonly property real pixelScaleX: hasContent && width > 0
+		? frozen.implicitWidth / width : screenData.devicePixelRatio
+	readonly property real pixelScaleY: hasContent && height > 0
+		? frozen.implicitHeight / height : screenData.devicePixelRatio
 	readonly property color dimColor: "#4d000000"
 	readonly property var localSelection: {
 		if (!selection)
@@ -49,6 +51,7 @@ Item {
 	signal pressedAt(real x, real y)
 	signal movedTo(real x, real y)
 	signal released()
+	signal confirmRequested()
 	signal wheelChanged(int direction)
 	signal resizeStarted(string edge)
 	signal resizeMoved(real x, real y)
@@ -60,17 +63,23 @@ Item {
 	Item {
 		id: scene
 		anchors.fill: parent
-		opacity: frozen.hasContent ? 1 : 0
+		opacity: overlay.hasContent ? 1 : 0
 
-		ScreencopyView {
+		Image {
 			id: frozen
 			anchors.fill: parent
-			captureSource: overlay.screenData
-			live: false
-			paintCursor: false
+			source: overlay.basePath ? `file://${overlay.basePath}` : ""
+			cache: false
+			asynchronous: false
+			smooth: true
+			onStatusChanged: {
+				if (status === Image.Error)
+					overlay.captureFailed();
+			}
 		}
 
 		ScreenshotCanvas {
+			id: annotationCanvas
 			anchors.fill: parent
 			screenX: overlay.screenX
 			screenY: overlay.screenY
@@ -82,32 +91,15 @@ Item {
 		}
 	}
 
-	Timer {
-		interval: 50
-		repeat: true
-		running: !frozen.hasContent
-		property int attempts: 0
-		onTriggered: {
-			attempts++;
-			if (frozen.hasContent)
-				stop();
-			else if (attempts >= 60) {
-				stop();
-				overlay.captureFailed();
-			} else
-				frozen.captureFrame();
-		}
-	}
-
 	Rectangle {
 		anchors.fill: parent
-		visible: frozen.hasContent && overlay.localSelection === null
+		visible: overlay.hasContent && overlay.localSelection === null
 		color: overlay.dimColor
 	}
 
 	Item {
 		anchors.fill: parent
-		visible: frozen.hasContent && overlay.localSelection !== null
+		visible: overlay.hasContent && overlay.localSelection !== null
 
 		Rectangle {
 			x: 0
@@ -143,7 +135,7 @@ Item {
 
 	Item {
 		id: selectionChrome
-		visible: frozen.hasContent && overlay.localSelection !== null
+		visible: overlay.hasContent && overlay.localSelection !== null
 		x: overlay.localSelection ? overlay.localSelection.x : 0
 		y: overlay.localSelection ? overlay.localSelection.y : 0
 		width: overlay.localSelection ? overlay.localSelection.w : 0
@@ -154,6 +146,7 @@ Item {
 			color: "transparent"
 			border.color: Theme.text
 			border.width: 2
+			radius: overlay.cornerRadius
 		}
 
 		Rectangle {
@@ -194,37 +187,51 @@ Item {
 		}
 	}
 
-	Item {
-		id: exportClip
+	ShaderEffectSource {
+		id: exportSource
 		visible: false
-		clip: true
+		sourceItem: annotationCanvas
 		width: overlay.localSelection ? overlay.localSelection.w : 0
 		height: overlay.localSelection ? overlay.localSelection.h : 0
-
-		ShaderEffectSource {
-			id: exportSource
-			sourceItem: scene
-			width: scene.width
-			height: scene.height
-			x: overlay.localSelection ? -overlay.localSelection.x : 0
-			y: overlay.localSelection ? -overlay.localSelection.y : 0
-			live: false
-			recursive: false
-		}
+		sourceRect: overlay.localSelection
+			? Qt.rect(overlay.localSelection.x, overlay.localSelection.y,
+				overlay.localSelection.w, overlay.localSelection.h)
+			: Qt.rect(0, 0, 0, 0)
+		textureSize: overlay.localSelection
+			? Qt.size(
+				Math.max(1, Math.round(overlay.localSelection.w * overlay.pixelScaleX)),
+				Math.max(1, Math.round(overlay.localSelection.h * overlay.pixelScaleY))
+			)
+			: Qt.size(0, 0)
+		smooth: false
+		live: false
+		recursive: false
 	}
 
-	function exportSelection(path: string, callback: var): void {
+	function pixelCrop(): var {
+		if (!overlay.localSelection)
+			return null;
+		return {
+			x: Math.max(0, Math.round(overlay.localSelection.x * overlay.pixelScaleX)),
+			y: Math.max(0, Math.round(overlay.localSelection.y * overlay.pixelScaleY)),
+			w: Math.max(1, Math.round(overlay.localSelection.w * overlay.pixelScaleX)),
+			h: Math.max(1, Math.round(overlay.localSelection.h * overlay.pixelScaleY)),
+			scale: overlay.pixelScaleX
+		};
+	}
+
+	function exportAnnotations(path: string, callback: var): void {
 		if (!overlay.localSelection) {
 			callback(false);
 			return;
 		}
 		exportSource.scheduleUpdate();
-		const started = exportClip.grabToImage(result => {
+		const started = exportSource.grabToImage(result => {
 			let saved = false;
 			try {
 				saved = result ? result.saveToFile(path) : false;
 			} catch (error) {
-				console.warn("could not export screenshot", error);
+				console.warn("could not export annotations", error);
 			}
 			callback(saved);
 		});
@@ -234,17 +241,26 @@ Item {
 
 	MouseArea {
 		anchors.fill: parent
-		enabled: frozen.hasContent
-		acceptedButtons: Qt.LeftButton
+		enabled: overlay.hasContent
+		acceptedButtons: Qt.LeftButton | Qt.MiddleButton
 		cursorShape: overlay.phase === "selecting" ? Qt.CrossCursor
 			: overlay.textEditing ? Qt.IBeamCursor
 			: Qt.CrossCursor
-		onPressed: mouse => overlay.pressedAt(mouse.x + overlay.screenX, mouse.y + overlay.screenY)
+		onPressed: mouse => {
+			if (mouse.button === Qt.MiddleButton) {
+				overlay.confirmRequested();
+				return;
+			}
+			overlay.pressedAt(mouse.x + overlay.screenX, mouse.y + overlay.screenY);
+		}
 		onPositionChanged: mouse => {
-			if (pressed)
+			if (mouse.buttons & Qt.LeftButton)
 				overlay.movedTo(mouse.x + overlay.screenX, mouse.y + overlay.screenY);
 		}
-		onReleased: overlay.released()
+		onReleased: mouse => {
+			if (mouse.button === Qt.LeftButton)
+				overlay.released();
+		}
 		onWheel: wheel => {
 			if (wheel.angleDelta.y !== 0)
 				overlay.wheelChanged(wheel.angleDelta.y > 0 ? 1 : -1);
@@ -254,7 +270,7 @@ Item {
 
 	Item {
 		anchors.fill: parent
-		visible: frozen.hasContent && overlay.phase === "editing" && overlay.localSelection !== null
+		visible: overlay.hasContent && overlay.phase === "editing" && overlay.localSelection !== null
 
 		Repeater {
 			model: [

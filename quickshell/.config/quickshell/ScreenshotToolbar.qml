@@ -14,8 +14,6 @@ Rectangle {
 	signal colorSelected(color value)
 	signal undoRequested()
 	signal redoRequested()
-	signal copyRequested()
-	signal saveRequested()
 
 	implicitWidth: row.implicitWidth + 12
 	implicitHeight: 42
@@ -81,19 +79,6 @@ Rectangle {
 			tip: "redo (Ctrl+Shift+Z)"
 			enabled: toolbar.canRedo
 			onClicked: toolbar.redoRequested()
-		}
-
-		Separator {}
-
-		ToolButton {
-			icon: "copy"
-			tip: "copy (Ctrl+C)"
-			onClicked: toolbar.copyRequested()
-		}
-		ToolButton {
-			icon: "save"
-			tip: "save (Ctrl+S)"
-			onClicked: toolbar.saveRequested()
 		}
 	}
 

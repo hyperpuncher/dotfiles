@@ -322,13 +322,13 @@ hl.bind(
 
 -- screenshots and utilities
 
-mod_bind("comma", hl.dsp.exec_cmd("~/dotfiles/scripts/screenshot -f"))
-mod_bind("period", hl.dsp.exec_cmd("~/dotfiles/scripts/screenshot -w"))
-mod_bind("slash", hl.dsp.exec_cmd("~/dotfiles/scripts/screenshot -s"))
+mod_bind("comma", hl.dsp.global("quickshell:screenshot-fullscreen"))
+mod_bind("period", hl.dsp.global("quickshell:screenshot-window"))
+mod_bind("slash", hl.dsp.global("quickshell:screenshot"))
 
-mod_bind("CTRL + comma", hl.dsp.global("quickshell:screenshot-fullscreen"))
-mod_bind("CTRL + period", hl.dsp.global("quickshell:screenshot-window"))
-mod_bind("CTRL + slash", hl.dsp.global("quickshell:screenshot"))
+mod_bind("SHIFT + comma", hl.dsp.exec_cmd("~/dotfiles/scripts/rec -f"))
+mod_bind("SHIFT + period", hl.dsp.exec_cmd("~/dotfiles/scripts/rec -w"))
+mod_bind("SHIFT + slash", hl.dsp.exec_cmd("~/dotfiles/scripts/rec -s"))
 mod_bind("CTRL + c", hl.dsp.exec_cmd("hyprpicker -a"))
 
 -- misc

@@ -7,6 +7,9 @@ Singleton {
 	property string activePanel: ""
 	property bool pointerPositionKnown: false
 	property point lastPointerPosition: Qt.point(0, 0)
+	readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
+	property bool recording: false
+	property double recordingStart: 0
 
 	function resetPointerSelection(): void {
 		pointerPositionKnown = false;

@@ -104,7 +104,6 @@ alias udiskmount='udisksctl mount -b'
 alias v='nvim'
 alias wgdown='basename /proc/sys/net/ipv4/conf/*vpn | xargs sudo wg-quick down'
 alias wgup='sudo wg-quick up'
-alias rec='wl-screenrec --low-power=off --bitrate="40 MB" --codec=hevc'
 alias macos='~/VMs/macos-sequoia.conf --width 3840 --height 2160'
 alias windows='~/VMs/windows-11.conf --width 3840 --height 2160 --display spice'
 

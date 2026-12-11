@@ -28,6 +28,8 @@ Scope {
 	property int activeWidth: 4
 	property var overlays: []
 	property bool outputBusy: false
+	property bool exportStarted: false
+	property bool roundCorners: false
 	property int captureFailures: 0
 
 	readonly property var tools: [
@@ -40,9 +42,7 @@ Scope {
 		{ id: "text", icon: "type", name: "text", key: "t" },
 		{ id: "redact", icon: "scan-line", name: "redact", key: "x" }
 	]
-	readonly property string runtimeDirectory: Quickshell.env("XDG_RUNTIME_DIR")
-		|| `${Quickshell.env("HOME")}/.cache`
-	readonly property string temporaryPath: `${runtimeDirectory}/quickshell-screenshot.png`
+	readonly property string temporaryPath: `${ShellState.runtimeDir}/quickshell-screenshot.png`
 	readonly property string screenshotDirectory: `${Quickshell.env("HOME")}/Pictures/screenshots`
 
 	function bumpRevision(): void {
@@ -77,6 +77,7 @@ Scope {
 	}
 
 	function beginSelection(x: real, y: real): void {
+		roundCorners = false;
 		activeScreen = screenAt(x, y);
 		if (!activeScreen)
 			return;
@@ -102,6 +103,7 @@ Scope {
 	}
 
 	function selectWholeScreen(screen: var): void {
+		roundCorners = false;
 		activeScreen = screen;
 		selection = {
 			x: screen.x,
@@ -115,6 +117,7 @@ Scope {
 	function selectWindowTarget(target: var): void {
 		if (!target)
 			return;
+		roundCorners = true;
 		const screen = screenAt(target.x + target.w / 2, target.y + target.h / 2);
 		if (!screen)
 			return;
@@ -128,6 +131,7 @@ Scope {
 	}
 
 	function beginResize(edge: string): void {
+		roundCorners = false;
 		resizeEdge = edge;
 	}
 
@@ -344,37 +348,71 @@ Scope {
 		return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}_${pad(date.getHours())}h${pad(date.getMinutes())}m${pad(date.getSeconds())}s.png`;
 	}
 
-	function notify(message: string, urgency: string, image): void {
-		const command = ["notify-send", "-a", "screenshot", "-u", urgency];
-		if (image)
-			command.push("-i", image);
-		command.push("Screenshot", message);
-		Quickshell.execDetached(command);
+	function notify(message: string, urgency: string): void {
+		Quickshell.execDetached(["notify-send", "-a", "screenshot", "-u", urgency, "Screenshot", message]);
 	}
 
-	function exportFor(action: string): void {
-		if (outputBusy || !selection)
+	function runLosslessExport(crop: var, annotationsPath: string): void {
+		const basePath = `${ShellState.runtimeDir}/quickshell-screenshot-${activeScreen.name}.ppm`;
+		const destination = `${screenshotDirectory}/${timestamp()}`;
+		const radius = roundCorners ? Math.round(9 * (crop.scale || 1)) : 0;
+		exportStarted = true;
+		Quickshell.execDetached([
+			`${Quickshell.shellDir}/scripts/screenshot-export`,
+			basePath,
+			destination,
+			String(crop.x),
+			String(crop.y),
+			String(crop.w),
+			String(crop.h),
+			annotationsPath,
+			String(radius),
+			ShellState.runtimeDir
+		]);
+		root.closed();
+	}
+
+	function exportCapture(): void {
+		if (outputBusy || !selection || !activeScreen)
 			return;
 		const overlay = overlayForSelection();
 		if (!overlay)
 			return;
+		const crop = overlay.pixelCrop();
+		if (!crop)
+			return;
 		outputBusy = true;
-		overlay.exportSelection(temporaryPath, ok => {
+		if (annotations.items.length === 0) {
+			runLosslessExport(crop, "");
+			return;
+		}
+		overlay.exportAnnotations(temporaryPath, ok => {
 			if (!ok) {
 				outputBusy = false;
-				notify("Could not render capture", "critical");
+				notify("Could not render annotations", "critical");
 				return;
 			}
-			if (action === "copy") {
-				copyProcess.command = ["sh", "-c", "wl-copy --type image/png < \"$1\"", "_", temporaryPath];
-				copyProcess.running = true;
-			} else {
-				const destination = `${screenshotDirectory}/${timestamp()}`;
-				saveProcess.destination = destination;
-				saveProcess.command = ["sh", "-c", "mkdir -p -- \"$2\" && cp -- \"$1\" \"$3\"; code=$?; rm -f -- \"$1\"; exit $code", "_", temporaryPath, screenshotDirectory, destination];
-				saveProcess.running = true;
-			}
+			runLosslessExport(crop, temporaryPath);
 		});
+	}
+
+	Component.onCompleted: {
+		if (root.initialMode === "fullscreen"
+			&& Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") === ""
+			&& Quickshell.screens.length > 0)
+			root.selectWholeScreen(Quickshell.screens[0]);
+	}
+
+	Component.onDestruction: {
+		if (exportStarted)
+			return;
+		Quickshell.execDetached([
+			"sh",
+			"-c",
+			"rm -f -- \"$1\"/quickshell-screenshot-*.ppm \"$1\"/quickshell-screenshot.png",
+			"_",
+			ShellState.runtimeDir
+		]);
 	}
 
 	Process {
@@ -408,39 +446,12 @@ Scope {
 				const window = JSON.parse(windowOutput.text);
 				if (window.at && window.size && window.size[0] > 0 && window.size[1] > 0) {
 					root.selectWindowTarget({
-						x: window.at[0], y: window.at[1],
-						w: window.size[0], h: window.size[1]
+						x: window.at[0] + 1, y: window.at[1] + 1,
+						w: window.size[0] - 1, h: window.size[1] - 1
 					});
 				}
 			} catch (error) {
 				console.warn("could not select active screenshot window", error);
-			}
-		}
-	}
-
-	Process {
-		id: copyProcess
-		onExited: exitCode => {
-			if (exitCode === 0) {
-				root.notify("Copied to clipboard", "low", root.temporaryPath);
-				root.closed();
-			} else {
-				root.outputBusy = false;
-				root.notify("Could not copy capture", "critical");
-			}
-		}
-	}
-
-	Process {
-		id: saveProcess
-		property string destination: ""
-		onExited: exitCode => {
-			if (exitCode === 0) {
-				root.notify(`Saved to ${destination}`, "low", destination);
-				root.closed();
-			} else {
-				root.outputBusy = false;
-				root.notify("Could not save capture", "critical");
 			}
 		}
 	}
@@ -478,13 +489,15 @@ Scope {
 					}
 					if (root.textEditing || root.outputBusy)
 						return;
+					if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+						&& root.phase === "editing") {
+						root.exportCapture();
+						event.accepted = true;
+						return;
+					}
 					if (event.modifiers & Qt.ControlModifier) {
 						if (event.key === Qt.Key_A && root.phase === "selecting")
 							root.selectWholeScreen(window.modelData);
-						else if (event.key === Qt.Key_C && root.phase === "editing")
-							root.exportFor("copy");
-						else if (event.key === Qt.Key_S && root.phase === "editing")
-							root.exportFor("save");
 						else if (event.key === Qt.Key_Z && event.modifiers & Qt.ShiftModifier)
 							root.redo();
 						else if (event.key === Qt.Key_Z)
@@ -513,6 +526,7 @@ Scope {
 					id: overlay
 					anchors.fill: parent
 					screenData: window.modelData
+					basePath: `${ShellState.runtimeDir}/quickshell-screenshot-${window.modelData.name}.ppm`
 					selection: root.selection
 					phase: root.phase
 					annotations: root.annotations.items
@@ -521,9 +535,11 @@ Scope {
 					selectedIndex: root.selectedIndex
 					moveOffset: root.moveOffset
 					textEditing: root.textEditing
+					cornerRadius: root.roundCorners ? 9 : 0
 					onPressedAt: (x, y) => root.pointerPressed(x, y)
 					onMovedTo: (x, y) => root.pointerMoved(x, y)
 					onReleased: root.pointerReleased()
+					onConfirmRequested: if (root.phase === "editing" && !root.textEditing && !root.outputBusy) root.exportCapture()
 					onWheelChanged: direction => root.adjustWidth(direction)
 					onResizeStarted: edge => root.beginResize(edge)
 					onResizeMoved: (x, y) => root.updateResize(x, y)
@@ -578,16 +594,18 @@ Scope {
 					onColorSelected: value => root.activeColor = value
 					onUndoRequested: root.undo()
 					onRedoRequested: root.redo()
-					onCopyRequested: root.exportFor("copy")
-					onSaveRequested: root.exportFor("save")
 				}
 			}
 
 			Component.onCompleted: root.overlays = root.overlays.concat([window])
 			Component.onDestruction: root.overlays = root.overlays.filter(item => item !== window)
 
-			function exportSelection(path: string, callback: var): void {
-				overlay.exportSelection(path, callback);
+			function pixelCrop(): var {
+				return overlay.pixelCrop();
+			}
+
+			function exportAnnotations(path: string, callback: var): void {
+				overlay.exportAnnotations(path, callback);
 			}
 		}
 	}

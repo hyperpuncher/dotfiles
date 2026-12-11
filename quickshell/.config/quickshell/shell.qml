@@ -14,6 +14,7 @@ ShellRoot {
 	property bool launcherReloadPending: false
 	property bool screenshotActive: false
 	property string screenshotMode: "region"
+	property string pendingScreenshotMode: ""
 
 	Process {
 		id: launcherApplicationsReader
@@ -52,6 +53,20 @@ ShellRoot {
 				root.launcherReloadPending = true;
 			else
 				launcherApplicationsReader.running = true;
+		}
+	}
+
+	Process {
+		command: ["sh", "-c", "r=${XDG_RUNTIME_DIR:-/tmp}; [ -f \"$r/rec.pid\" ] && pid=$(cat \"$r/rec.pid\") && [ \"$(cat /proc/$pid/comm 2>/dev/null)\" = \"wl-screenrec\" ] && cat \"$r/rec.start\""]
+		running: true
+		stdout: StdioCollector {
+			onStreamFinished: {
+				const start = Number(text.trim());
+				if (start > 0) {
+					ShellState.recordingStart = start;
+					ShellState.recording = true;
+				}
+			}
 		}
 	}
 
@@ -202,14 +217,36 @@ ShellRoot {
 		}
 	}
 
+	Process {
+		id: screenshotPreCapture
+		onExited: {
+			if (root.pendingScreenshotMode === "")
+				return;
+			root.screenshotMode = root.pendingScreenshotMode;
+			root.pendingScreenshotMode = "";
+			root.screenshotActive = true;
+		}
+	}
+
 	function openScreenshot(mode: string): void {
 		if (root.screenshotActive) {
 			root.screenshotActive = false;
 			return;
 		}
+		if (screenshotPreCapture.running)
+			return;
 		ShellState.close();
-		root.screenshotMode = mode;
-		root.screenshotActive = true;
+		root.pendingScreenshotMode = mode;
+		const names = Quickshell.screens.map(screen => screen.name);
+		screenshotPreCapture.command = [
+			"sh",
+			"-c",
+			"dir=$1; shift; for out in \"$@\"; do grim -o \"$out\" -t ppm \"$dir/quickshell-screenshot-$out.ppm\" & done; wait",
+			"_",
+			ShellState.runtimeDir,
+			...names
+		];
+		screenshotPreCapture.running = true;
 	}
 
 	IpcHandler {
@@ -254,6 +291,11 @@ ShellRoot {
 		function editScreenshot(mode: string): void {
 			if (["region", "window", "fullscreen"].includes(mode))
 				root.openScreenshot(mode);
+		}
+
+		function setRecording(active: bool, startEpoch: real): void {
+			ShellState.recording = active;
+			ShellState.recordingStart = active ? startEpoch : 0;
 		}
 
 		function setTheme(mode: string): void {

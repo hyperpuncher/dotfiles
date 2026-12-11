@@ -50,6 +50,12 @@ Singleton {
 	function activate(notification): void {
 		if (!notification)
 			return;
+		const openPath = notification.hints ? notification.hints["x-open-path"] : "";
+		if (openPath) {
+			Quickshell.execDetached(["xdg-open", String(openPath)]);
+			dismiss(notification);
+			return;
+		}
 		for (const action of notification.actions) {
 			if (action.identifier === "default") {
 				hidePopup(notification);

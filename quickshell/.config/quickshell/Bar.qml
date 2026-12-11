@@ -18,6 +18,7 @@ Scope {
 	property bool calendarVisible: false
 	property var calendarScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
 	property string language: "EN"
+	property int recordingSeconds: 0
 	readonly property bool onHyprland: Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") !== ""
 	readonly property var players: Mpris.players.values
 	readonly property var player: selectPlayer(players)
@@ -106,6 +107,19 @@ Scope {
 					console.warn("could not read the active keyboard layout", error);
 				}
 			}
+		}
+	}
+
+	Timer {
+		interval: 1000
+		running: ShellState.recording
+		repeat: true
+		triggeredOnStart: true
+		onTriggered: {
+			if (ShellState.recordingStart > 0)
+				root.recordingSeconds = Math.max(0, Math.floor(Date.now() / 1000 - ShellState.recordingStart));
+			else
+				root.recordingSeconds = 0;
 		}
 	}
 
@@ -268,6 +282,55 @@ Scope {
 									}
 								}
 							}
+						}
+					}
+
+					Item {
+						visible: ShellState.recording
+						Layout.alignment: Qt.AlignHCenter
+						Layout.preferredWidth: 32
+						Layout.preferredHeight: recColumn.implicitHeight + 8
+
+						Column {
+							id: recColumn
+							anchors.centerIn: parent
+							spacing: 4
+
+							Rectangle {
+								anchors.horizontalCenter: parent.horizontalCenter
+								width: 8
+								height: 8
+								radius: 4
+								color: Theme.error
+
+								SequentialAnimation on opacity {
+									running: ShellState.recording
+									loops: Animation.Infinite
+									NumberAnimation { to: 0.35; duration: 700; easing.type: Easing.InOutSine }
+									NumberAnimation { to: 1.0; duration: 700; easing.type: Easing.InOutSine }
+								}
+							}
+
+							Text {
+								anchors.horizontalCenter: parent.horizontalCenter
+								text: {
+									const mins = String(Math.floor(root.recordingSeconds / 60)).padStart(2, "0");
+									const secs = String(root.recordingSeconds % 60).padStart(2, "0");
+									return `${mins}\n${secs}`;
+								}
+								color: Theme.error
+								font.family: Theme.fontFamily
+								font.pixelSize: 14
+								font.styleName: "Medium"
+								lineHeight: 0.9
+								horizontalAlignment: Text.AlignHCenter
+							}
+						}
+
+						MouseArea {
+							anchors.fill: parent
+							cursorShape: Qt.PointingHandCursor
+							onClicked: Quickshell.execDetached([`${Quickshell.env("HOME")}/dotfiles/scripts/rec`])
 						}
 					}
 
