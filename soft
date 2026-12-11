@@ -10,7 +10,6 @@ android-file-transfer
 android-sdk-cmdline-tools-latest
 android-sdk-platform-tools
 android-tools
-antigravity-cli
 apple_cursor
 arch-wiki-lite
 arduino-cli
@@ -35,6 +34,7 @@ buildah
 bun
 caddy
 caligula
+cargo-fframes-git
 cargo-machete
 cargo-watch
 ccache
@@ -105,6 +105,7 @@ golangci-lint
 goreleaser
 govulncheck
 gparted
+gradle
 greetd-tuigreet
 grim
 gst-plugin-pipewire
@@ -125,7 +126,6 @@ hyprland
 hyprland-per-window-layout
 hyprland-protocols
 hyprpicker
-hyprqt6engine
 hyprsunset
 identity
 ijq
@@ -151,6 +151,7 @@ ladybird-bin
 lazydocker
 lazygit
 lazysql
+leantube-bin
 lib32-gamemode
 lib32-mesa
 lib32-opencl-mesa
@@ -292,7 +293,7 @@ remmina
 resterm-bin
 retroarch
 retroarch-assets-ozone
-rift-clipboard-bin
+rift-clipboard-git
 ripgrep
 rocm-hip-runtime
 rocm-llvm-libs
@@ -311,7 +312,6 @@ sdl3_image
 shadowsocks-rust
 shellcheck
 shfmt
-showmethekey
 signal-desktop
 skate
 slurp
@@ -322,14 +322,14 @@ sops
 sox
 speedtest-go
 spirv-headers
-spoti-git
+spoti-bin
 spotify-launcher
 sqlc
 sshfs
 steam
 steamcmd
 stow
-stuff-git
+stuff-bin
 sunshine
 svgo
 syncthing
@@ -351,6 +351,7 @@ tokei
 transmission-gtk
 trash-cli
 tree-sitter-cli
+ttf-allo
 ttf-cascadia-mono-nerd
 ttf-fantasque-nerd
 ttf-geist-mono-variable
