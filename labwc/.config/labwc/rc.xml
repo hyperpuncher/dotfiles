@@ -23,6 +23,9 @@
 		<repeatRate>40</repeatRate>
 		<repeatDelay>300</repeatDelay>
 
+		<!-- prevent Super_L keydown from leaking to Wayland clients (triggers Chromium :focus-visible bug) -->
+		<keybind key="Super_L"><action name="None" /></keybind>
+
 		<keybind key="W-Escape"><action name="Execute" command="qs ipc call shell togglePower" /></keybind>
 		<keybind key="W-Return"><action name="Execute" command="runapp foot" /></keybind>
 		<keybind key="W-e"><action name="Execute" command="runapp nemo" /></keybind>

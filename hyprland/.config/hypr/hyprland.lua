@@ -243,6 +243,9 @@ local function mod_bind(keys, dispatcher, options)
 	hl.bind(mod .. " + " .. keys, dispatcher, options)
 end
 
+-- prevent Super_L keydown from leaking to Wayland clients (triggers Chromium :focus-visible bug)
+hl.bind("Super_L", function() end, { ignore_mods = true })
+
 -- apps and shell
 
 mod_bind("ESCAPE", hl.dsp.global("quickshell:power"))
