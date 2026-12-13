@@ -105,10 +105,7 @@ ShellRoot {
 	Idle {}
 	PolkitPrompt {}
 
-	Loader {
-		active: NotificationService.popupNotifications.length > 0
-		sourceComponent: NotificationToasts {}
-	}
+	NotificationToasts {}
 
 	Loader {
 		active: ShellState.activePanel === "launcher"

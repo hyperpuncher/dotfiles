@@ -3,12 +3,14 @@ pragma Singleton
 import QtQuick
 import QtQml.Models
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Services.Notifications
 import Quickshell.Wayland
 
 Singleton {
 	id: root
 
+	readonly property bool onHyprland: Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") !== ""
 	property bool doNotDisturb: false
 	property bool popupStartupReady: false
 	property var popupNotifications: []
@@ -58,6 +60,8 @@ Singleton {
 		}
 		for (const action of notification.actions) {
 			if (action.identifier === "default") {
+				if (onHyprland)
+					pendingFocusTimer.restart();
 				hidePopup(notification);
 				action.invoke();
 				return;
@@ -125,6 +129,28 @@ Singleton {
 				function onPopupShown(notification): void {
 					if (notification === lifetime.modelData && expiry.interval > 0)
 						expiry.restart();
+				}
+			}
+		}
+	}
+
+	Timer {
+		id: pendingFocusTimer
+		interval: 500
+	}
+
+	Connections {
+		target: root.onHyprland ? Hyprland : null
+		enabled: pendingFocusTimer.running
+		function onRawEvent(event): void {
+			if (event.name !== "urgent")
+				return;
+			const addr = event.data.trim().toLowerCase();
+			for (const toplevel of Hyprland.toplevels.values) {
+				if (toplevel.address.toLowerCase() === addr && toplevel.wayland) {
+					pendingFocusTimer.stop();
+					toplevel.wayland.activate();
+					return;
 				}
 			}
 		}

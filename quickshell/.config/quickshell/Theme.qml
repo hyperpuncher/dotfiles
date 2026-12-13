@@ -14,7 +14,6 @@ Singleton {
 	readonly property color surface: dark ? "#f2181818" : "#f2f6f6f4"
 	readonly property color surfaceRaised: dark ? "#f2242424" : "#f2e8e8e5"
 	readonly property color notificationSurface: dark ? "#f20a0a0b" : surface
-	readonly property color notificationBorder: "#80dedede"
 	readonly property color text: dark ? "#f2f2f0" : "#141414"
 	readonly property color muted: dark ? "#999999" : "#6c6c68"
 	readonly property color border: dark ? "#3b3b3b" : "#cacac6"
