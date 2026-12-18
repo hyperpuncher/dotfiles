@@ -10,15 +10,20 @@ PanelWindow {
 
 	property alias query: queryInput.text
 	property int selectedIndex: 0
+	property int historyRevision: -1
 	property var history: []
 	property var linkPreviewCache: ({})
 	readonly property var results: filterRows(history, query)
 	readonly property string previewText: previewLoader.item ? previewLoader.item.text : ""
 	readonly property string previewImage: previewLoader.item ? previewLoader.item.image.toString() : ""
 	readonly property var linkPreview: previewLoader.item ? previewLoader.item.link : null
-	readonly property string imageDirectory: `${Quickshell.env("XDG_RUNTIME_DIR") || Quickshell.cacheDir}/clipboard-images`
-	readonly property string imageCacheDirectory: `${imageDirectory}/sources`
 	readonly property string riftSocketPath: `${Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"}/rift.sock`
+
+	function fileUrl(path: string): string {
+		if (!path)
+			return "";
+		return "file://" + path.split("/").map(encodeURIComponent).join("/");
+	}
 
 	function formatSize(bytes: double): string {
 		if (bytes < 1024)
@@ -75,61 +80,119 @@ PanelWindow {
 		return `text · ${row.storedSize}${incomplete}`;
 	}
 
-	function parseHistory(output: string): void {
-		let items = [];
+	function mapItem(item): var {
+		const textPriority = ["text/plain;charset=utf-8", "text/plain", "UTF8_STRING", "STRING", "TEXT"];
+		const formats = item.formats || [];
+		const imageFormat = formats.find(format => format.mime.startsWith("image/"));
+		const imageMetadata = item.image || null;
+		let text = null;
+		for (const mime of textPriority) {
+			text = formats.find(format => format.mime === mime);
+			if (text)
+				break;
+		}
+		if (!text)
+			text = formats.find(format => format.mime === "text/uri-list" || format.mime.startsWith("text/"));
+		const preview = item.text_preview || "";
+		const file = item.file || null;
+		const isFile = file !== null;
+		const hasImage = !isFile && (imageMetadata !== null || imageFormat !== undefined);
+		const primary = isFile ? text || formats[0] || { mime: "unknown", size: 0 }
+			: imageFormat || text || formats[0] || { mime: "unknown", size: 0 };
+		const fileName = isFile ? file.name : "";
+		const detectedFileType = isFile ? file.category : "";
+		const url = !isFile && !hasImage ? linkUrl(preview) : "";
+		const kind = isFile ? "file" : hasImage ? "image" : url ? "link" : "text";
+		return {
+			id: item.id,
+			value: item.sensitive ? "sensitive clipboard item" : isFile ? fileName : preview.trim() ? preview : primary.mime,
+			textPreview: preview,
+			textTruncated: Boolean(item.text_truncated),
+			kind,
+			extension: isFile ? file.extension : hasImage ? imageExtension((imageMetadata && imageMetadata.mime) || imageFormat.mime) : "",
+			previewMime: primary.mime,
+			storedSize: formatSize(item.stored_bytes || 0),
+			imageSize: imageMetadata ? formatSize(imageMetadata.size || 0) : "",
+			imageTitle: imageMetadata ? `${imageMetadata.width} × ${imageMetadata.height}` : "copied image",
+			imagePath: imageMetadata ? (imageMetadata.path || "") : "",
+			fileSize: isFile ? formatSize(file.size || 0) : "",
+			fileType: detectedFileType,
+			fileIcon: isFile ? fileIcon(detectedFileType) : "",
+			filePath: isFile ? file.path : "",
+			url,
+			sensitive: Boolean(item.sensitive),
+			complete: Boolean(item.complete),
+			fileName
+		};
+	}
+
+	function applyHistory(nextHistory): void {
+		const selectedId = selectedIndex > 0 && selectedRow() ? selectedRow().id : "";
+		history = nextHistory;
+		if (selectedId) {
+			const idx = results.findIndex(row => row.id === selectedId);
+			selectedIndex = idx >= 0 ? idx : Math.min(selectedIndex, Math.max(0, results.length - 1));
+		} else if (selectedIndex >= results.length) {
+			selectedIndex = Math.max(0, results.length - 1);
+		}
+		loadPreview();
+	}
+
+	function sendCommand(payload): bool {
+		if (!riftSocket.connected)
+			return false;
+		riftSocket.write(JSON.stringify(payload) + "\n");
+		riftSocket.flush();
+		return true;
+	}
+
+	function handleSocketMessage(line: string): void {
+		if (!line.trim())
+			return;
+		let message;
 		try {
-			items = JSON.parse(output);
+			message = JSON.parse(line);
 		} catch (error) {
-			console.warn("failed to parse Rift history:", error);
+			console.warn("failed to parse Rift message:", error);
 			return;
 		}
-		const textPriority = ["text/plain;charset=utf-8", "text/plain", "UTF8_STRING", "STRING", "TEXT"];
-		const rows = items.map(item => {
-			const formats = item.formats || [];
-			const imageFormat = formats.find(format => format.mime.startsWith("image/"));
-			const imageMetadata = item.image || null;
-			let text = null;
-			for (const mime of textPriority) {
-				text = formats.find(format => format.mime === mime);
-				if (text)
-					break;
-			}
-			if (!text)
-				text = formats.find(format => format.mime === "text/uri-list" || format.mime.startsWith("text/"));
-			const preview = item.text_preview || "";
-			const file = item.file || null;
-			const isFile = file !== null;
-			const primary = isFile ? text || formats[0] || { mime: "unknown", size: 0 }
-				: imageFormat || text || formats[0] || { mime: "unknown", size: 0 };
-			const fileName = isFile ? file.name : "";
-			const detectedFileType = isFile ? file.category : "";
-			const url = !isFile && !imageFormat ? linkUrl(preview) : "";
-			const kind = isFile ? "file" : imageFormat ? "image" : url ? "link" : "text";
-			return {
-				id: item.id,
-				value: item.sensitive ? "sensitive clipboard item" : isFile ? fileName : preview.trim() ? preview : primary.mime,
-				kind,
-				extension: isFile ? file.extension : imageFormat ? imageExtension(imageFormat.mime) : "",
-				previewMime: primary.mime,
-				storedSize: formatSize(item.stored_bytes || 0),
-				imageSize: imageMetadata ? formatSize(imageMetadata.size || 0) : "",
-				imageTitle: imageMetadata ? `${imageMetadata.width} × ${imageMetadata.height}` : "copied image",
-				fileSize: isFile ? formatSize(file.size || 0) : "",
-				fileType: detectedFileType,
-				fileIcon: isFile ? fileIcon(detectedFileType) : "",
-				filePath: isFile ? file.path : "",
-				url,
-				sensitive: item.sensitive,
-				complete: item.complete,
-				fileName
-			};
-		});
-		if (JSON.stringify(rows) === JSON.stringify(history))
+
+		if (message.ok === true && message.data && Array.isArray(message.data.items)) {
+			historyRevision = message.data.revision !== undefined ? message.data.revision : 0;
+			applyHistory(message.data.items.map(mapItem));
 			return;
-		const selectedId = selectedIndex > 0 && selectedRow() ? selectedRow().id : "";
-		history = rows;
-		selectedIndex = Math.max(0, results.findIndex(row => row.id === selectedId));
-		loadPreview();
+		}
+
+		if (message.ok === false) {
+			console.warn("Rift error:", message.error || "unknown error");
+			return;
+		}
+
+		if (message.event !== "history_changed")
+			return;
+
+		const rev = message.revision !== undefined ? message.revision : -1;
+		if (historyRevision >= 0 && rev >= 0 && rev !== historyRevision + 1) {
+			sendCommand({ command: "subscribe", snapshot: true });
+			return;
+		}
+		historyRevision = rev;
+
+		if (message.action === "cleared") {
+			applyHistory([]);
+			return;
+		}
+
+		if (message.action === "deleted") {
+			applyHistory(history.filter(row => row.id !== message.id));
+			return;
+		}
+
+		if ((message.action === "stored" || message.action === "activated") && message.item) {
+			const row = mapItem(message.item);
+			const evicted = new Set(message.evicted || []);
+			applyHistory([row, ...history.filter(existing => existing.id !== row.id && !evicted.has(existing.id))]);
+		}
 	}
 
 	function compact(value: string): string {
@@ -148,10 +211,10 @@ PanelWindow {
 	function open(): void {
 		query = "";
 		selectedIndex = 0;
+		if (!riftSocket.connected)
+			riftSocket.connected = true;
 		loadPreview();
 		ShellState.resetPointerSelection();
-		connectHistoryEvents();
-		reload();
 		resultList.cancelFlick();
 		resultList.positionViewAtBeginning();
 		Qt.callLater(() => {
@@ -165,15 +228,6 @@ PanelWindow {
 		ShellState.close();
 	}
 
-	function reload(): void {
-		listReload.restart();
-	}
-
-	function connectHistoryEvents(): void {
-		historyEvents.connected = false;
-		historyEvents.connected = true;
-	}
-
 	function selectedRow(): var {
 		return selectedIndex >= 0 && selectedIndex < results.length ? results[selectedIndex] : null;
 	}
@@ -182,7 +236,9 @@ PanelWindow {
 		if (!visible)
 			return;
 		const row = selectedRow();
-		if (JSON.stringify(row) === JSON.stringify(previewLoader.row))
+		const nextId = row ? row.id : "";
+		const prevId = previewLoader.row ? previewLoader.row.id : "";
+		if (nextId === prevId && previewLoader.active === (row !== null))
 			return;
 		previewLoader.active = false;
 		previewLoader.row = row;
@@ -201,45 +257,36 @@ PanelWindow {
 		const row = selectedRow();
 		if (!row)
 			return;
-		Quickshell.execDetached(["rift", "use", row.id]);
+		if (!sendCommand({ command: "use", id: row.id }))
+			Quickshell.execDetached(["rift", "use", row.id]);
 		close();
 	}
 
 	function copyPathSelected(): void {
 		const row = selectedRow();
-		if (!row) return;
-		if (row.kind === "file") {
-			Quickshell.execDetached([
-				"bash", "-c", "printf '%q' \"$1\" | wl-copy", "_", row.filePath
-			]);
-		} else if (row.kind === "image") {
-			const path = `${imageDirectory}/${row.id}.${row.extension}`;
-			Quickshell.execDetached([
-				"bash", "-c",
-				"\"$1\" \"$2\" \"$3\" \"$4\" && printf '%q' \"$4\" | wl-copy",
-				"_", `${Quickshell.shellDir}/scripts/clipboard-image-cache`, row.id, row.previewMime, path
-			]);
-		} else {
+		if (!row)
+			return;
+		const path = row.kind === "file" ? row.filePath : row.kind === "image" ? row.imagePath : "";
+		if (!path) {
 			copySelected();
 			return;
 		}
+		Quickshell.execDetached([
+			"bash", "-c", "printf '%q' \"$1\" | wl-copy", "_", path
+		]);
 		close();
 	}
 
 	function openSelected(): void {
 		const row = selectedRow();
-		if (!row) return;
-		if (row.kind === "file") {
+		if (!row)
+			return;
+		if (row.kind === "file" && row.filePath) {
 			Quickshell.execDetached(["xdg-open", row.filePath]);
-		} else if (row.kind === "link") {
+		} else if (row.kind === "link" && row.url) {
 			Quickshell.execDetached(["xdg-open", row.url]);
-		} else if (row.kind === "image") {
-			const path = `${imageDirectory}/${row.id}.${row.extension}`;
-			Quickshell.execDetached([
-				"bash", "-c",
-				"\"$1\" \"$2\" \"$3\" \"$4\" && xdg-open \"$4\"",
-				"_", `${Quickshell.shellDir}/scripts/clipboard-image-cache`, row.id, row.previewMime, path
-			]);
+		} else if (row.kind === "image" && row.imagePath) {
+			Quickshell.execDetached(["xdg-open", row.imagePath]);
 		} else {
 			copySelected();
 			return;
@@ -251,7 +298,8 @@ PanelWindow {
 		const row = selectedRow();
 		if (!row)
 			return;
-		deleteProcess.exec(["rift", "delete", row.id]);
+		if (!sendCommand({ command: "delete", id: row.id }))
+			Quickshell.execDetached(["rift", "delete", row.id]);
 	}
 
 	visible: ShellState.activePanel === "clipboard"
@@ -273,9 +321,8 @@ PanelWindow {
 		if (visible)
 			open();
 		else {
-			historyEvents.connected = false;
-			listReload.stop();
-			listProcess.running = false;
+			previewLoader.active = false;
+			previewLoader.row = null;
 		}
 	}
 	onResultsChanged: {
@@ -292,68 +339,34 @@ PanelWindow {
 	}
 
 	Socket {
-		id: historyEvents
+		id: riftSocket
 		path: root.riftSocketPath
-		connected: false
+		connected: true
 		onError: {
-			connected = false;
-			subscriptionRetry.restart();
+			root.historyRevision = -1;
+			reconnectTimer.restart();
 		}
 		onConnectionStateChanged: {
 			if (connected) {
-				write('{"command":"subscribe"}\n');
-				flush();
+				reconnectTimer.stop();
+				root.sendCommand({ command: "subscribe", snapshot: true });
 			} else {
-				subscriptionRetry.restart();
+				root.historyRevision = -1;
+				reconnectTimer.restart();
 			}
 		}
 		parser: SplitParser {
 			splitMarker: "\n"
-			onRead: data => {
-				try {
-					const message = JSON.parse(data);
-					if (root.visible && (message.ok || message.event === "history_changed"))
-						root.reload();
-				} catch (error) {
-					console.warn("failed to parse Rift event:", error);
-				}
-			}
+			onRead: data => root.handleSocketMessage(data)
 		}
 	}
 
 	Timer {
-		id: subscriptionRetry
-		interval: 30000
+		id: reconnectTimer
+		interval: 2000
 		onTriggered: {
-			if (root.visible)
-				root.connectHistoryEvents();
-		}
-	}
-
-	Timer {
-		id: listReload
-		interval: 50
-		onTriggered: {
-			if (root.visible)
-				listProcess.exec(["rift", "list", "--json"]);
-		}
-	}
-
-	Process {
-		id: listProcess
-		command: ["rift", "list", "--json"]
-		onExited: (exitCode, exitStatus) => {
-			if (exitCode !== 0)
-				console.warn("rift list failed with exit code", exitCode);
-		}
-		stdout: StdioCollector {
-			onStreamFinished: if (root.visible && text.trim()) root.parseHistory(text)
-		}
-		stderr: StdioCollector {
-			onStreamFinished: {
-				if (text.trim())
-					console.warn("rift list error:", text.trim());
-			}
+			if (!riftSocket.connected)
+				riftSocket.connected = true;
 		}
 	}
 
@@ -363,14 +376,8 @@ PanelWindow {
 		active: false
 		sourceComponent: ClipboardPreview {
 			row: previewLoader.row
-			imageDirectory: root.imageCacheDirectory
 			linkCache: root.linkPreviewCache
 		}
-	}
-
-	Process {
-		id: deleteProcess
-		onExited: root.reload()
 	}
 
 	MouseArea {
@@ -498,18 +505,24 @@ PanelWindow {
 						readonly property string fallbackIcon: modelData.kind === "image" ? ""
 							: modelData.kind === "file" ? modelData.fileIcon
 							: link ? "" : ""
-						readonly property url thumbnailSource: thumbnailLoader.item ? thumbnailLoader.item.image : ""
+						readonly property url thumbnailSource: modelData.sensitive ? ""
+							: modelData.kind === "image" ? root.fileUrl(modelData.imagePath)
+							: modelData.kind === "file" && modelData.fileType === "image" ? root.fileUrl(modelData.filePath)
+							: thumbnailLoader.item ? thumbnailLoader.item.image : ""
 
 						Loader {
 							id: thumbnailLoader
+							property bool reloading: false
 							readonly property var entry: row.modelData
+							active: !reloading && root.visible && row.link && !row.modelData.sensitive
 							onEntryChanged: {
-								active = false;
-								active = true;
+								if (active) {
+									reloading = true;
+									reloading = false;
+								}
 							}
 							sourceComponent: ClipboardPreview {
 								row: thumbnailLoader.entry
-								imageDirectory: root.imageCacheDirectory
 								linkCache: root.linkPreviewCache
 								thumbnailOnly: true
 							}
@@ -692,7 +705,7 @@ PanelWindow {
 							}
 
 							MultiEffect {
-								anchors.fill: parent
+								anchors.fill: linkPreviewImage
 								source: linkPreviewImage
 								maskEnabled: true
 								maskSource: linkPreviewMask
@@ -783,7 +796,7 @@ PanelWindow {
 				KeyHint { shortcut: "type"; description: "filter" }
 				KeyHint { shortcut: "↵"; description: "copy" }
 				KeyHint {
-					visible: root.selectedRow() && ["file", "image"].includes(root.selectedRow().kind)
+					visible: root.selectedRow() && ((root.selectedRow().kind === "file" && root.selectedRow().filePath !== "") || (root.selectedRow().kind === "image" && root.selectedRow().imagePath !== ""))
 					shortcut: "ctrl ↵"
 					description: "path"
 				}
