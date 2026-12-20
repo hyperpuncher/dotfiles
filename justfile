@@ -1,108 +1,69 @@
-# List of all commands
-default:
-	just -l
+set default-list
+set indentation := "\t"
 
-# Bootstrap
-bootstrap: essential ssh paru stow mirrors soft greetd system misc theme
+packages := "applications bat btop bun darkman fontconfig foot git glow helium home hyprland icons jamesdsp labwc mangohud monstar mpv mumble npm nvim pacman paru pi pipewire quickshell rg spotify ssh sunshine telegram tmux uwsm wireplumber zsh"
 
-# Essentials packages
+# Full system bootstrap
+[confirm('Run full bootstrap?')]
+bootstrap: essential ssh paru stow system mirrors soft greetd misc theme
+
+# Essential bootstrap packages
 essential:
-	sudo pacman -S --needed age zsh stow rustup openssh ccache mold parallel pacman-contrib foot greetd-tuigreet
+	sudo pacman -S --needed age zsh stow rustup openssh ccache mold parallel pacman-contrib reflector foot greetd-tuigreet
 
-# Decrypt & install SSH key
+# Decrypt and install SSH key
 ssh:
-	echo "Decrypting ssh keys"
 	mkdir -p ~/.ssh
 	age -d -o ~/.ssh/id_ed25519 ./ssh/.ssh/id_ed25519.age
 
-# Build & install AUR helper paru
+# Build and install AUR helper paru
 paru:
-	echo "Installing paru"
 	rustup default stable
+	rm -rf /tmp/paru
 	git clone https://aur.archlinux.org/paru.git /tmp/paru
 	makepkg --noconfirm -si -D /tmp/paru
 
-# Dotfile deployment via GNU stow
-stow:
-	echo "Linking configs"
-	stow --no-folding -Rv \
-	applications \
-	bat \
-	btop \
-	bun \
-	darkman \
-	fontconfig \
-	foot \
-	git \
-	glow \
-	helium \
-	home \
-	hyprland \
-	icons \
-	jamesdsp \
-	labwc \
-	mangohud \
-	monstar \
-	mpv \
-	mumble \
-	npm \
-	nvim \
-	pacman \
-	paru \
-	pi \
-	pipewire \
-	quickshell \
-	rg \
-	spotify \
-	ssh \
-	sunshine \
-	telegram \
-	tmux \
-	uwsm \
-	wireplumber \
-	zsh \
+# Link dotfiles via GNU stow (all packages by default)
+stow *pkgs:
+	stow --no-folding -Rv {{ if pkgs == "" { packages } else { pkgs } }}
 
-
-# Update mirror list & refresh DB
+# Update mirrorlist and upgrade system
 mirrors:
-	echo "Updating mirrors"
-	curl -s "https://archlinux.org/mirrorlist/?country=all&protocol=https&ip_version=4&use_mirror_status=on" \
-	| sed -e 's/^#Server/Server/' -e '/^#/d' \
-	| rankmirrors -p -n 5 -m 0.2 - \
-	| sudo tee /etc/pacman.d/mirrorlist
+	sudo systemctl start reflector.service
 	paru -Syyu
 
 # Install all packages listed in ./soft
 soft:
-	echo "Installing soft"
 	paru -S --needed $(cat soft)
 
-# Greeter configuration & systemd enable
+# Configure greetd and enable service
 greetd:
 	sudo systemctl enable greetd.service
 	sudo sed -i 's/^command.*/command = "tuigreet --window-padding 2 --asterisks --remember --remember-session --time --width 50"/' /etc/greetd/config.toml
 	sudo chmod -R go+r /etc/greetd
-	sudo sed -i '6i auth optional pam_gnome_keyring.so' /etc/pam.d/greetd
-	sudo sed -i '$a session optional pam_gnome_keyring.so auto_start' /etc/pam.d/greetd
+	grep -qF 'auth optional pam_gnome_keyring.so' /etc/pam.d/greetd || sudo sed -i '6i auth optional pam_gnome_keyring.so' /etc/pam.d/greetd
+	grep -qF 'session optional pam_gnome_keyring.so auto_start' /etc/pam.d/greetd || sudo sed -i '$a session optional pam_gnome_keyring.so auto_start' /etc/pam.d/greetd
 
-# System tuning (journald cap, systemd-oomd, split-lock mitigation)
+# System tuning (journald cap, systemd-oomd, split-lock, weekly reflector)
 system:
 	printf '[Journal]\nSystemMaxUse=500M\n' | sudo install -Dm644 /dev/stdin /etc/systemd/journald.conf.d/size.conf
 	printf 'kernel.split_lock_mitigate = 0\n' | sudo install -Dm644 /dev/stdin /etc/sysctl.d/99-split-lock.conf
 	printf '[Slice]\nManagedOOMSwap=kill\n' | sudo install -Dm644 /dev/stdin /etc/systemd/system/-.slice.d/oomd.conf
 	printf '[Slice]\nManagedOOMMemoryPressure=kill\n' | sudo install -Dm644 /dev/stdin /etc/systemd/system/system.slice.d/oomd.conf
 	printf '[Service]\nManagedOOMMemoryPressure=kill\nManagedOOMMemoryPressureLimit=50%%\n' | sudo install -Dm644 /dev/stdin /etc/systemd/system/user@.service.d/oomd.conf
+	printf '%s\n' '--save /etc/pacman.d/mirrorlist' '--ipv4' '--protocol https' '--age 12' '--latest 20' '--threads 8' '--fastest 5' | sudo install -Dm644 /dev/stdin /etc/xdg/reflector/reflector.conf
 	sudo systemctl daemon-reload
-	sudo systemctl enable --now systemd-oomd.service
+	sudo systemctl enable --now systemd-oomd.service reflector.timer
 	sudo systemctl restart systemd-journald.service
 	sudo sysctl --system
 
-# Miscellaneous tweaks
+# Locale, default shell, and user groups
 misc:
 	sudo localectl set-locale LANG=en_IE.UTF-8
 	chsh -s /usr/bin/zsh
 	sudo usermod -aG video $(whoami)
 
+# Apply GTK, font, and cursor theme settings
 theme:
 	gsettings set org.gnome.desktop.interface gtk-theme 'adw-gtk3'
 	gsettings set org.gnome.desktop.interface icon-theme 'Papirus'
