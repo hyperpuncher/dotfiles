@@ -7,7 +7,7 @@ bootstrap: essential ssh paru stow mirrors soft greetd misc theme
 
 # Essentials packages
 essential:
-	sudo pacman -S --needed age zsh stow rustup openssh ccache parallel pigz pbzip2 pacman-contrib foot greetd-tuigreet
+	sudo pacman -S --needed age zsh stow rustup openssh ccache mold parallel pacman-contrib foot greetd-tuigreet
 
 # Decrypt & install SSH key
 ssh:
@@ -42,11 +42,11 @@ stow:
 	jamesdsp \
 	labwc \
 	mangohud \
+	monstar \
 	mpv \
 	mumble \
 	npm \
 	nvim \
-	oxfmt \
 	pacman \
 	paru \
 	pi \
