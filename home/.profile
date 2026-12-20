@@ -1,9 +1,11 @@
 export BROWSER=helium-browser
 export EDITOR=nvim
 export MANPAGER='nvim +Man!'
-export PAGER="moor -no-linenumbers"
+export PAGER="moor -style rose-pine -terminal-fg -no-linenumbers"
 export VISUAL=nvim
 export PLAYWRIGHT_MCP_EXECUTABLE_PATH=/usr/sbin/chromium
+export ANTIGRAVITY_NO_EXTRA_TOOLS=1
+export ANTIGRAVITY_USE_CREDITS=0
 
 # These exports are also used by the paths below and npmrc.
 export XDG_CACHE_HOME="$HOME/.cache"
@@ -15,7 +17,6 @@ export ANDROID_AVD_HOME="$XDG_CONFIG_HOME/.android/avd"
 export CARGO_HOME="$XDG_DATA_HOME/cargo"
 export GNUPGHOME="$XDG_DATA_HOME/gnupg"
 export GOPATH="$XDG_DATA_HOME/go"
-export GTK2_RC_FILES="$XDG_CONFIG_HOME/gtk-2.0/gtkrc"
 export NPM_CONFIG_USERCONFIG="$XDG_CONFIG_HOME/npm/npmrc"
 export PARALLEL_HOME="$XDG_CONFIG_HOME/parallel"
 export RIPGREP_CONFIG_PATH="$XDG_CONFIG_HOME/ripgreprc"
@@ -35,7 +36,6 @@ for dir in \
 	"$CARGO_HOME" \
 	"$GNUPGHOME" \
 	"$GOPATH" \
-	"$XDG_CONFIG_HOME/gtk-2.0" \
 	"$XDG_CONFIG_HOME/npm" \
 	"$PARALLEL_HOME" \
 	"$XDG_DATA_HOME/pnpm" \
