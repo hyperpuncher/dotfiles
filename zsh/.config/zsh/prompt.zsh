@@ -125,7 +125,7 @@ function _p_precmd() {
 
 	local -a rparts=()
 	if ((last_status > 128 && last_status < 166)); then
-		local sig=$signals[last_status - 127]
+		local sig=$signals[$((last_status - 127))]
 		[[ -n $sig ]] && rparts+=("%F{1}${sig}%f")
 	fi
 	if ((_p_ran_cmd && _p_cmd_start > 0)); then
