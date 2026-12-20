@@ -3,7 +3,7 @@ default:
 	just -l
 
 # Bootstrap
-bootstrap: essential ssh paru stow mirrors soft greetd misc theme
+bootstrap: essential ssh paru stow mirrors soft greetd system misc theme
 
 # Essentials packages
 essential:
@@ -84,6 +84,18 @@ greetd:
 	sudo chmod -R go+r /etc/greetd
 	sudo sed -i '6i auth optional pam_gnome_keyring.so' /etc/pam.d/greetd
 	sudo sed -i '$a session optional pam_gnome_keyring.so auto_start' /etc/pam.d/greetd
+
+# System tuning (journald cap, systemd-oomd, split-lock mitigation)
+system:
+	printf '[Journal]\nSystemMaxUse=500M\n' | sudo install -Dm644 /dev/stdin /etc/systemd/journald.conf.d/size.conf
+	printf 'kernel.split_lock_mitigate = 0\n' | sudo install -Dm644 /dev/stdin /etc/sysctl.d/99-split-lock.conf
+	printf '[Slice]\nManagedOOMSwap=kill\n' | sudo install -Dm644 /dev/stdin /etc/systemd/system/-.slice.d/oomd.conf
+	printf '[Slice]\nManagedOOMMemoryPressure=kill\n' | sudo install -Dm644 /dev/stdin /etc/systemd/system/system.slice.d/oomd.conf
+	printf '[Service]\nManagedOOMMemoryPressure=kill\nManagedOOMMemoryPressureLimit=50%%\n' | sudo install -Dm644 /dev/stdin /etc/systemd/system/user@.service.d/oomd.conf
+	sudo systemctl daemon-reload
+	sudo systemctl enable --now systemd-oomd.service
+	sudo systemctl restart systemd-journald.service
+	sudo sysctl --system
 
 # Miscellaneous tweaks
 misc:
