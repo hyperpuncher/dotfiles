@@ -149,7 +149,7 @@ function _p_precmd() {
 
 	if [[ -n $_p_git_fd ]]; then
 		zle -F $_p_git_fd 2>/dev/null
-		exec {_p_git_fd}<&- 2>/dev/null
+		{ exec {_p_git_fd}<&-; } 2>/dev/null
 		_p_git_fd=""
 	fi
 
