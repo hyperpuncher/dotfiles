@@ -1,5 +1,6 @@
 {
     "disable-autoplay-next": true,
+    "external-media-viewer": true,
     "hide-ai-button": true,
     "profile-media-tabs-expanded": true,
     "show-peer-id-below-about": true,
