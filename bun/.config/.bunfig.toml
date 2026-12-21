@@ -2,7 +2,14 @@ telemetry = false
 
 [install]
 minimumReleaseAge = 86400
-minimumReleaseAgeExcludes = ["@types/bun", "modern-web-guidance"]
+minimumReleaseAgeExcludes = [
+	"@hyperpuncher/frag",
+	"@hyperpuncher/pi-ui",
+	"@types/bun",
+	"modern-web-guidance",
+	"@opencode/browse",
+	"@opencode/browse-linux-x64",
+]
 
 [console]
 depth = 5
