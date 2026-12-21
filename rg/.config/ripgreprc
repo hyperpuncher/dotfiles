@@ -6,7 +6,10 @@
 --hidden
 
 # Using glob patterns to include/exclude files or folders
---glob=!.git/*
+--glob=!**/.git/**
+--glob=!**/node_modules/**
+--glob=!**/.svelte-kit/**
+--glob=!**/project.inlang
 
 # Because who cares about case!?
 --smart-case
