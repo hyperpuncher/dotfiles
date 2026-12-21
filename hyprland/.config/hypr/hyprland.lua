@@ -117,7 +117,7 @@ end
 -- workspaces
 
 local special_workspaces = {
-	["special:notes"] = "[pseudo; size 950 800] " .. terminal .. " --dir=\"$HOME/Documents/notes\" -- nvim",
+	["special:notes"] = "[pseudo; size 950 800] " .. terminal .. ' --dir="$HOME/Documents/notes" -- nvim',
 	["special:calculator"] = "[pseudo; size 700 800] " .. terminal .. " -- numr",
 }
 
@@ -254,7 +254,6 @@ mod_bind("e", hl.dsp.exec_cmd(file_manager))
 mod_bind("b", hl.dsp.exec_cmd(browser))
 mod_bind("d", hl.dsp.global("quickshell:launcher"))
 mod_bind("bracketleft", hl.dsp.global("quickshell:emoji"))
-mod_bind("bracketright", hl.dsp.exec_cmd("shopot"))
 
 -- windows
 
@@ -332,6 +331,10 @@ mod_bind("slash", hl.dsp.global("quickshell:screenshot"))
 mod_bind("SHIFT + comma", hl.dsp.exec_cmd("~/dotfiles/scripts/rec -f"))
 mod_bind("SHIFT + period", hl.dsp.exec_cmd("~/dotfiles/scripts/rec -w"))
 mod_bind("SHIFT + slash", hl.dsp.exec_cmd("~/dotfiles/scripts/rec -s"))
+
+mod_bind("CTRL + SHIFT + comma", hl.dsp.exec_cmd("~/dotfiles/scripts/rec -a -f"))
+mod_bind("CTRL + SHIFT + period", hl.dsp.exec_cmd("~/dotfiles/scripts/rec -a -w"))
+mod_bind("CTRL + SHIFT + slash", hl.dsp.exec_cmd("~/dotfiles/scripts/rec -a -s"))
 mod_bind("CTRL + c", hl.dsp.exec_cmd("hyprpicker -a"))
 
 -- misc
