@@ -6,13 +6,15 @@ PIDFILE="${RUNTIME}/rec.pid"
 OUTFILE="${RUNTIME}/rec.out"
 STARTFILE="${RUNTIME}/rec.start"
 MODE="w"
+AUDIO=false
 
 usage() {
 	cat <<EOF
-Usage: $(basename "$0") [-f|-w|-s]
+Usage: $(basename "$0") [-f|-w|-s] [-a]
   -f  full screen (focused monitor)
   -w  active window (default)
   -s  select region via slurp
+  -a  record desktop audio
 Run again while recording to stop.
 EOF
 	exit 1
@@ -55,11 +57,12 @@ if [ -f "$PIDFILE" ]; then
 	cleanup_state
 fi
 
-while getopts ":fwsh" opt; do
+while getopts ":fwsah" opt; do
 	case $opt in
 	f) MODE="f" ;;
 	w) MODE="w" ;;
 	s) MODE="s" ;;
+	a) AUDIO=true ;;
 	h) usage ;;
 	\?)
 		printf 'Unknown option: -%s\n' "$OPTARG" >&2
@@ -106,6 +109,15 @@ if [ -n "$GEOMETRY" ]; then
 	set -- "$@" -g "$GEOMETRY"
 elif [ -n "$OUTPUT" ]; then
 	set -- "$@" -o "$OUTPUT"
+fi
+
+if [ "$AUDIO" = true ]; then
+	sink=$(pactl get-default-sink 2>/dev/null)
+	if [ -n "$sink" ]; then
+		set -- "$@" --audio --audio-device "${sink}.monitor"
+	else
+		set -- "$@" --audio
+	fi
 fi
 
 wl-screenrec "$@" >/dev/null 2>&1 &
