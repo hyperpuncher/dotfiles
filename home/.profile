@@ -15,6 +15,7 @@ export XDG_STATE_HOME="$HOME/.local/state"
 
 export ANDROID_AVD_HOME="$XDG_CONFIG_HOME/.android/avd"
 export CARGO_HOME="$XDG_DATA_HOME/cargo"
+export GLAMOUR_STYLE="$XDG_CONFIG_HOME/glow/rose-pine.json"
 export GNUPGHOME="$XDG_DATA_HOME/gnupg"
 export GOPATH="$XDG_DATA_HOME/go"
 export NPM_CONFIG_USERCONFIG="$XDG_CONFIG_HOME/npm/npmrc"
