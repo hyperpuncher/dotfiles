@@ -31,7 +31,7 @@ video/x-matroska=mpv.desktop;
 audio/aac=mpv.desktop;
 
 [Default Applications]
-application/pdf=org.gnome.Papers.desktop;
+application/pdf=anomaly.darkline.desktop;
 application/x-extension-htm=helium.desktop;
 application/x-extension-html=helium.desktop;
 application/x-extension-shtml=helium.desktop;
