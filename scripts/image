@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+	printf '%s\n' "usage: image [-o output.png] [-s 1024x1024] 'prompt'"
+}
+
+output=generated.png
+size=1024x1024
+
+while getopts ':o:s:h' option; do
+	case "$option" in
+	o) output="$OPTARG" ;;
+	s) size="$OPTARG" ;;
+	h)
+		usage
+		exit 0
+		;;
+	*)
+		usage >&2
+		exit 1
+		;;
+	esac
+done
+shift "$((OPTIND - 1))"
+
+if [[ $# -ne 1 || -z "$1" ]]; then
+	usage >&2
+	exit 1
+fi
+if [[ "${output,,}" != *.png ]]; then
+	printf '%s\n' 'image: output must have a .png extension' >&2
+	exit 1
+fi
+
+temp=$(mktemp /tmp/image.XXXXXXXX)
+trap '[[ ! -f "$temp" ]] || unlink -- "$temp"' EXIT
+started=$SECONDS
+server=${IMAGE_SERVER:-http://p3:1234}
+
+jq -n --arg prompt "$1" --arg size "$size" \
+	'{prompt: $prompt, size: $size, output_format: "png"}' |
+	curl --fail --silent --show-error --connect-timeout 10 \
+		"${server%/}/v1/images/generations" \
+		-H 'Content-Type: application/json' --data-binary @- |
+	jq -er '.data[0].b64_json // error("server returned no image")' |
+	base64 --decode >"$temp"
+
+mv -T -- "$temp" "$output"
+printf 'saved %s in %ss\n' "$output" "$((SECONDS - started))" >&2
