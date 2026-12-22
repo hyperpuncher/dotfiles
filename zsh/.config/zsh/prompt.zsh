@@ -2,6 +2,8 @@
 
 zmodload zsh/datetime
 
+PROMPT_EOL_MARK=''
+
 typeset -g _p_first=1 _p_lines=${LINES:-24} _p_cmd_start=0 _p_ran_cmd=0 _p_last_status=0 _p_git="" _p_git_fd="" _p_git_dir=""
 
 function _p_fmt_duration() {
