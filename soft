@@ -410,6 +410,4 @@ zig
 zip
 zoxide
 zram-generator
-zsh-autosuggestions
-zsh-fast-syntax-highlighting
-zsh-history-substring-search
+zsh

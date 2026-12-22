@@ -32,16 +32,16 @@ function ssh() {
 
 	local -a files=() ctl=(-o ControlMaster=auto -o ControlPath=/tmp/ssh-tp-%C -o ControlPersist=60)
 	local f
-	for f in .zshrc .config/zsh/prompt.zsh .nanorc .env.zsh; do
+	for f in .zshrc .config/zsh/prompt.zsh .config/zsh/zle.zsh .nanorc .env.zsh; do
 		[[ -f $HOME/$f ]] && files+=("$f")
 	done
 
 	local hash remote_hash remote_dir='$HOME/.cache/zsh-teleport'
-	hash=$(cat "${files[@]/#/$HOME/}" /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh /usr/share/zsh/plugins/fast-syntax-highlighting/fast-syntax-highlighting.plugin.zsh 2>/dev/null | sha256sum | cut -c1-16)
+	hash=$(cat "${files[@]/#/$HOME/}" 2>/dev/null | sha256sum | cut -c1-16)
 	remote_hash=$(command ssh "${ctl[@]}" "$@" "cat ${remote_dir}/.hash 2>/dev/null" 2>/dev/null)
 
 	if [[ $remote_hash != $hash ]]; then
-		tar -h -czf - -C "$HOME" "${files[@]}" -C /usr/share/zsh plugins/zsh-autosuggestions plugins/zsh-history-substring-search plugins/fast-syntax-highlighting 2>/dev/null |
+		tar -h -czf - -C "$HOME" "${files[@]}" 2>/dev/null |
 			command ssh "${ctl[@]}" "$@" \
 				"mkdir -p ${remote_dir} && tar -C ${remote_dir} -xzf - && [ -f ${remote_dir}/.nanorc ] && cp -f ${remote_dir}/.nanorc \$HOME/.nanorc; printf '%s' '${hash}' > ${remote_dir}/.hash"
 	fi

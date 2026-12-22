@@ -1,5 +1,6 @@
 # Fast minimal zsh config (no z4h, no p10k)
 
+typeset -U path
 [[ -t 0 ]] && export GPG_TTY=$TTY
 
 typeset -g _ZSH_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/zsh"
@@ -8,6 +9,14 @@ typeset -g _ZSH_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/zsh"
 function _zsh_compile() {
 	local f=$1
 	[[ -r $f && (! -e ${f}.zwc || $f -nt ${f}.zwc) ]] && zcompile "$f" 2>/dev/null
+}
+
+function _zsh_load() {
+	local f="${ZDOTDIR:-$HOME}/$1"
+	[[ -r $f ]] || f="$HOME/$1"
+	[[ -r $f ]] || return 1
+	_zsh_compile "$f"
+	source "$f"
 }
 
 # Cached init loader: avoids hashing full $PATH on startup
@@ -28,37 +37,37 @@ function _zsh_source_cached() {
 # History (loaded in deferred init after first prompt paints)
 HISTSIZE=50000
 SAVEHIST=50000
-setopt extended_history hist_expire_dups_first hist_ignore_all_dups hist_ignore_space hist_verify share_history
+setopt extended_history hist_expire_dups_first hist_ignore_all_dups hist_ignore_space hist_verify inc_append_history
 
 # Keep failed commands in-memory (Up arrow fixes typos), but only write exit-0 commands to $HISTFILE
 typeset -g _h_pending=""
 function zshaddhistory() {
-	local line=${1%$'\n'}
+	setopt localoptions extended_glob
+	local line=${1%%[[:space:]]##}
 	[[ -z $line || $line == [[:space:]]* || ${#line} -gt 1000 ]] && return 1
 	if [[ ${line:l} =~ '(authorization:[[:space:]]*bearer|x-api-key|api[_-]?key=|token=|secret=|password=|api\.telegram\.org/bot[0-9]+:)' ]]; then
 		_h_pending=""
 		return 2
 	fi
+	((${+_z_recent})) && _z_recent=("$line" "${(@)_z_recent:#$line}")
+	_z_miss=""
 	_h_pending=$line
 	return 2
 }
 function _h_precmd() {
 	local st=$?
 	if ((st == 0)) && [[ -n $_h_pending && -n $HISTFILE ]]; then
-		printf ': %d:0;%s\n' "$EPOCHSECONDS" "${_h_pending//$'\n'/\\$'\n'}" >>|"$HISTFILE"
+		local nl=$'\n'
+		printf ': %d:0;%s\n' "$EPOCHSECONDS" "${_h_pending//$nl/\\$nl}" >>|"$HISTFILE"
 	fi
 	_h_pending=""
 	return $st
 }
 precmd_functions=(_h_precmd $precmd_functions)
-setopt glob_dots auto_menu no_beep interactive_comments auto_cd prompt_subst
+setopt glob_dots auto_menu no_beep interactive_comments auto_cd
 
 # Local secrets/env (supports SSH teleport ZDOTDIR)
-if [[ -r "${ZDOTDIR:-$HOME}/.env.zsh" ]]; then
-	source "${ZDOTDIR:-$HOME}/.env.zsh"
-elif [[ -r "$HOME/.env.zsh" ]]; then
-	source "$HOME/.env.zsh"
-fi
+_zsh_load .env.zsh
 
 # Shared minimal fzf flags (Rose Pine ANSI palette)
 typeset -ga _fzf_opts=(
@@ -66,16 +75,10 @@ typeset -ga _fzf_opts=(
 	--gutter=' ' --pointer='>' --prompt='> '
 	--color=fg:7,fg+:7,bg:-1,bg+:-1,gutter:-1,border:8,hl:3,hl+:3,info:3,prompt:2,pointer:5,marker:5,spinner:3,header:8
 )
-export FZF_DEFAULT_OPTS="${_fzf_opts[*]}"
+export FZF_DEFAULT_OPTS="${(j: :)${(@qq)_fzf_opts}}"
 
 # Prompt + OSC 133/7 + transient prompt + async git
-_zsh_prompt="${ZDOTDIR:-$HOME}/.config/zsh/prompt.zsh"
-[[ -r $_zsh_prompt ]] || _zsh_prompt="$HOME/.config/zsh/prompt.zsh"
-[[ -r $_zsh_prompt ]] && {
-	_zsh_compile "$_zsh_prompt"
-	source "$_zsh_prompt"
-}
-unset _zsh_prompt
+_zsh_load .config/zsh/prompt.zsh
 
 # Keybindings (emacs mode, PC keyboard)
 bindkey -e
@@ -108,6 +111,7 @@ function _tms_open() {
 }
 function _tms_widget() {
 	local dir
+	print -n -- $'\r\e[K' >$TTY
 	dir=$(tms --pick <$TTY)
 	print -n -- $'\e['"${LINES:-24};1H" >$TTY
 	zle reset-prompt
@@ -164,10 +168,7 @@ alias up='bun update -i --latest -g && bunx skills update -g && docs up'
 
 _zsh_source_cached zoxide zoxide init zsh
 
-if [[ -z $ZSH_TELEPORT && -r "$HOME/.config/zsh/ssh.zsh" ]]; then
-	_zsh_compile "$HOME/.config/zsh/ssh.zsh"
-	source "$HOME/.config/zsh/ssh.zsh"
-fi
+[[ -z $ZSH_TELEPORT ]] && _zsh_load .config/zsh/ssh.zsh
 
 # Deferred loader: runs on first ZLE idle right after first prompt paints
 function _zsh_deferred_init() {
@@ -178,7 +179,6 @@ function _zsh_deferred_init() {
 	HISTFILE="$HOME/.zsh_history"
 	[[ -r $HISTFILE ]] && fc -R "$HISTFILE"
 
-	_zsh_source_cached fzf fzf --zsh
 	if [[ -x /usr/bin/direnv ]]; then
 		export DIRENV_LOG_FORMAT=""
 		function _direnv_hook() {
@@ -217,7 +217,6 @@ function _zsh_deferred_init() {
 		zcompile "$dump" 2>/dev/null
 	fi
 	compdef _directories md
-	[[ -s /tmp/bun-canary/_bun ]] && source /tmp/bun-canary/_bun
 
 	zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}' 'r:|[._-]=* r:|=*' 'l:|=* r:|=*'
 	zstyle ':completion:*' list-colors "${(s.:.)LS_COLORS}"
@@ -229,27 +228,7 @@ function _zsh_deferred_init() {
 		source "$HOME/.local/share/zsh/fzf-tab/fzf-tab.plugin.zsh"
 	fi
 
-	local _pdir="/usr/share/zsh/plugins"
-	[[ -d "${ZDOTDIR:-$HOME}/plugins" ]] && _pdir="${ZDOTDIR:-$HOME}/plugins"
-
-	if [[ -r "$_pdir/zsh-autosuggestions/zsh-autosuggestions.zsh" ]]; then
-		ZSH_AUTOSUGGEST_STRATEGY=(history)
-		ZSH_AUTOSUGGEST_USE_ASYNC=1
-		source "$_pdir/zsh-autosuggestions/zsh-autosuggestions.zsh"
-	fi
-	if [[ -r "$_pdir/zsh-history-substring-search/zsh-history-substring-search.zsh" ]]; then
-		source "$_pdir/zsh-history-substring-search/zsh-history-substring-search.zsh"
-		bindkey '^[[A' history-substring-search-up
-		bindkey '^[[B' history-substring-search-down
-		bindkey '^[OA' history-substring-search-up
-		bindkey '^[OB' history-substring-search-down
-	fi
-	if [[ -r "$_pdir/fast-syntax-highlighting/fast-syntax-highlighting.plugin.zsh" ]]; then
-		source "$_pdir/fast-syntax-highlighting/fast-syntax-highlighting.plugin.zsh"
-	elif [[ -r "$_pdir/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" ]]; then
-		source "$_pdir/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
-	fi
-	((${+functions[_zsh_autosuggest_start]})) && _zsh_autosuggest_start
+	_zsh_load .config/zsh/zle.zsh
 
 	_zsh_compile "${ZDOTDIR:-$HOME}/.zshrc"
 }
