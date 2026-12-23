@@ -13,7 +13,7 @@ FZF_ARGS=(
 	--gutter=' '
 	--pointer='>'
 	--prompt='> '
-	'--color=fg:7,fg+:7,bg:-1,bg+:-1,gutter:-1,border:8,hl:3,hl+:3,info:3,prompt:2,pointer:5,marker:5,spinner:3,header:8'
+	'--color=fg:7,fg+:7,bg:-1,bg+:-1,gutter:-1,border:244,hl:3,hl+:3,info:3,prompt:2,pointer:5,marker:5,spinner:3,header:244'
 )
 [[ -n ${TMS_POPUP:-} ]] && FZF_ARGS+=(--height=100%)
 

@@ -56,7 +56,7 @@ function _z_highlight_span() {
 			style="fg=3"
 			;;
 		'#'*)
-			style="fg=8"
+			style="fg=244"
 			;;
 		*)
 			if ((cmd_pos)); then
@@ -136,7 +136,7 @@ function _z_pre_redraw() {
 	_z_suggest
 	region_highlight=("${(@)region_highlight:#*memo=zle}" "${_z_hl_base[@]}")
 	if [[ -n $POSTDISPLAY ]]; then
-		region_highlight+=("${#BUFFER} $((${#BUFFER} + ${#POSTDISPLAY})) fg=8 memo=zle")
+		region_highlight+=("${#BUFFER} $((${#BUFFER} + ${#POSTDISPLAY})) fg=244 memo=zle")
 	fi
 }
 

@@ -73,7 +73,7 @@ _zsh_load .env.zsh
 typeset -ga _fzf_opts=(
 	--height=~40% --layout=default --border=none --no-separator --no-info --no-scrollbar
 	--gutter=' ' --pointer='>' --prompt='> '
-	--color=fg:7,fg+:7,bg:-1,bg+:-1,gutter:-1,border:8,hl:3,hl+:3,info:3,prompt:2,pointer:5,marker:5,spinner:3,header:8
+	--color=fg:7,fg+:7,bg:-1,bg+:-1,gutter:-1,border:244,hl:3,hl+:3,info:3,prompt:2,pointer:5,marker:5,spinner:3,header:244
 )
 export FZF_DEFAULT_OPTS="${(j: :)${(@qq)_fzf_opts}}"
 
