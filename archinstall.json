@@ -1,0 +1,63 @@
+{
+	"app_config": {
+		"audio_config": {
+			"audio": "pipewire"
+		},
+		"bluetooth_config": {
+			"enabled": true
+		}
+	},
+	"bootloader_config": {
+		"bootloader": "Systemd-boot",
+		"uki": true
+	},
+	"custom_commands": [
+		"u=$(id -nu 1000) && usermod -s /usr/bin/zsh \"$u\" && git clone https://github.com/hyperpuncher/dotfiles \"/home/$u/dotfiles\" && chown -R \"$u:$u\" \"/home/$u/dotfiles\""
+	],
+	"hostname": "HAL9000",
+	"kernels": [
+		"linux",
+		"linux-lts"
+	],
+	"locale_config": {
+		"sys_lang": "en_IE.UTF-8"
+	},
+	"mirror_config": {
+		"optional_repositories": [
+			"multilib"
+		]
+	},
+	"network_config": {
+		"type": "nm"
+	},
+	"packages": [
+		"age",
+		"base-devel",
+		"ccache",
+		"git",
+		"just",
+		"mold",
+		"openssh",
+		"pacman-contrib",
+		"parallel",
+		"reflector",
+		"rustup",
+		"stow",
+		"zsh"
+	],
+	"pacman_config": {
+		"parallel_downloads": 50
+	},
+	"profile_config": {
+		"profile": {
+			"main": "Minimal"
+		}
+	},
+	"services": [
+		"paccache.timer",
+		"reflector.timer",
+		"sshd",
+		"systemd-oomd"
+	],
+	"swap": true
+}

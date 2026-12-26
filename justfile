@@ -5,11 +5,7 @@ packages := "applications bat btop bun darkman fontconfig foot git glow helium h
 
 # Full system bootstrap
 [confirm('Run full bootstrap?')]
-bootstrap: essential ssh paru stow system mirrors soft greetd misc theme
-
-# Essential bootstrap packages
-essential:
-	sudo pacman -S --needed age zsh stow rustup openssh ccache mold parallel pacman-contrib reflector foot greetd-tuigreet
+bootstrap: ssh paru stow system mirrors soft greetd theme
 
 # Decrypt and install SSH key
 ssh:
@@ -56,12 +52,6 @@ system:
 	sudo systemctl enable --now systemd-oomd.service reflector.timer
 	sudo systemctl restart systemd-journald.service
 	sudo sysctl --system
-
-# Locale, default shell, and user groups
-misc:
-	sudo localectl set-locale LANG=en_IE.UTF-8
-	chsh -s /usr/bin/zsh
-	sudo usermod -aG video $(whoami)
 
 # Apply GTK, font, and cursor theme settings
 theme:
