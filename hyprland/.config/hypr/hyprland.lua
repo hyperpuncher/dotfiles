@@ -99,14 +99,17 @@ local window_rules = {
 		size = { 1249, 1426 },
 	},
 	{
-		name = "gnome-file-roller",
-		match = { class = "org.gnome.FileRoller" },
-		float = true,
-	},
-	{
 		name = "emulator",
 		match = { class = "Emulator" },
 		float = true,
+	},
+	{
+		name = "scrcpy",
+		match = { class = "scrcpy" },
+		float = true,
+		size = { "window_w * 0.7", "window_h * 0.7" },
+		move = { "(monitor_w - 38) * 0.25 + 38 - (window_w * 0.5)", "(monitor_h - window_h) * 0.5" },
+		keep_aspect_ratio = true,
 	},
 }
 
