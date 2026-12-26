@@ -5,10 +5,11 @@ minimumReleaseAge = 86400
 minimumReleaseAgeExcludes = [
 	"@hyperpuncher/frag",
 	"@hyperpuncher/pi-ui",
-	"@types/bun",
-	"modern-web-guidance",
+	"@hyperpuncher/yoink",
 	"@opencode/browse",
 	"@opencode/browse-linux-x64",
+	"@types/bun",
+	"modern-web-guidance",
 ]
 
 [console]
