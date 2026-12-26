@@ -25,7 +25,7 @@ export RUSTUP_HOME="$XDG_DATA_HOME/rustup"
 export WINEPREFIX="$XDG_DATA_HOME/wine"
 export NODE_COMPILE_CACHE="$XDG_CACHE_HOME/node"
 
-export PATH="$HOME/.local/bin:$HOME/dotfiles/scripts:$PATH:$CARGO_HOME/bin:$XDG_DATA_HOME/npm/bin:$GOPATH/bin:$XDG_CACHE_HOME/.bun/bin"
+export PATH="$HOME/.blood/shims:$HOME/.local/bin:$HOME/dotfiles/scripts:$PATH:$CARGO_HOME/bin:$XDG_DATA_HOME/npm/bin:$GOPATH/bin:$XDG_CACHE_HOME/.bun/bin"
 
 export SOPS_AGE_RECIPIENTS=age1tnkh972ad6ddm6grzmjjnlcq90247r36ywq220y3ytnkw9aqwcsqzwxxu4
 
