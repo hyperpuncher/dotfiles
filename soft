@@ -7,6 +7,9 @@ amd-ucode
 amdsmi
 android-emulator
 android-file-transfer
+android-ndk
+android-platform
+android-sdk-build-tools
 android-sdk-cmdline-tools-latest
 android-sdk-platform-tools
 android-tools
@@ -21,12 +24,20 @@ baku-bin
 base
 base-devel
 bat
+bawk-bin
 bc
+bdu-bin
 beat-saber-mod-manager-bin
 beekeeper-studio-bin
+bfd-bin
 bfg
+bgrep-bin
 bind
+bjq-bin
 blender
+blood-lang-git
+blood-tools-bin
+bloodshot-bin
 bluez
 bluez-utils
 btop
@@ -67,7 +78,6 @@ docker-compose
 downgrade
 dpkg
 dragon-drop
-dua-cli
 duf
 elixir
 erlang
@@ -93,6 +103,7 @@ geoip
 ggml-vulkan
 git
 git-delta
+git-lfs
 github-cli
 gitleaks
 glow
@@ -310,6 +321,7 @@ rustywind-bin
 ryujinx
 sbctl
 sc-im
+scrcpy
 sd
 sdl3_image
 shadowsocks-rust
@@ -384,6 +396,7 @@ vulkan-radeon
 vulkan-tools
 webos-dev-manager-bin
 wget
+wgpu-native
 wine-mono
 winetricks
 wireguard-tools
